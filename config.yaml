@@ -1,7 +1,7 @@
 # Single source of truth for the banking development index pipeline.
-# Indicator lists below are the CANDIDATE set from PHASE1_PLAN.md §2.
-# The final post-screen set is frozen by notebooks/01_explore_gfdd.ipynb —
-# do not edit screen outcomes by hand without re-running the coverage analysis.
+# Indicator set FROZEN 2026-07-18 by the coverage analysis in
+# notebooks/01_explore_gfdd.ipynb (OGHIST-2004 sample, 2004-2021 window).
+# Do not edit screen outcomes by hand without re-running that analysis.
 
 seed: 42
 
@@ -22,15 +22,28 @@ window:
   cluster_end: 2019
 
 screens:
-  # Provisional defaults; confirmed/adjusted then frozen by notebook 01.
+  # Confirmed and frozen by notebook 01 (2026-07-18).
   min_indicator_coverage: 0.65   # share of sample country-years non-null, index window
-  min_country_depth_years: 10    # years of depth-pillar coverage required per country
-  screen_exempt: ["si02"]        # NPL: only direct credit-quality series (see plan §2)
+  min_country_depth_years: 10    # complete depth-pillar years required per country (137/148 pass)
   max_gap_years: 2               # linear interpolation of internal gaps only, up to this length
 
 composite:
   min_pillars: 3                 # country-year enters composite with >= 3 of 4 sub-indices;
                                  # weights renormalized; n_pillars flag carried in output
+  # Stage-2 weighting is EQUAL across pillars (documented deviation from
+  # stage-2 PCA): the pillars do not share a common factor — stability
+  # anti-correlates with depth/access/efficiency (the "deep but fragile"
+  # pattern), so squared-PC1-loading weights are conceptually invalid there.
+  # The stage-2 PCA is still computed and reported AS A FINDING.
+  weighting: equal
+
+pca:
+  # Within-pillar squared-PC1-loading weights are used only where PC1 is a
+  # genuine common factor; below this explained-variance share the pillar
+  # falls back to equal weights (OECD 2008 guidance). In the frozen v1 data
+  # only stability triggers this (EV 0.47: solvency is orthogonal to the
+  # funding/liquidity axis).
+  min_ev_for_pca_weights: 0.5
 
 clustering:
   k_range: [2, 8]
@@ -38,32 +51,74 @@ clustering:
 
 # GFDD short codes (bulk-file column names) grouped by dimension.
 # orient: -1 means "higher = worse" -> inverted via 1 - minmax before PCA.
+# Coverage = share of non-null sample country-year cells, 2004-2021,
+# OGHIST-2004 non-high-income sample (148 economies in GFDD).
 indicators:
   depth:
-    di01: { code: GFDD.DI.01, name: "Private credit by deposit money banks / GDP", orient: 1, anchor: true }
-    di02: { code: GFDD.DI.02, name: "Deposit money banks' assets / GDP", orient: 1 }
-    di05: { code: GFDD.DI.05, name: "Liquid liabilities / GDP", orient: 1 }
-    di08: { code: GFDD.DI.08, name: "Financial system deposits / GDP", orient: 1 }
-    oi02: { code: GFDD.OI.02, name: "Bank deposits / GDP", orient: 1 }
+    di01: { code: GFDD.DI.01, name: "Private credit by deposit money banks / GDP", orient: 1, anchor: true }  # cov 0.906
+    di02: { code: GFDD.DI.02, name: "Deposit money banks' assets / GDP", orient: 1 }   # cov 0.906
+    di05: { code: GFDD.DI.05, name: "Liquid liabilities / GDP", orient: 1 }            # cov 0.899
+    di08: { code: GFDD.DI.08, name: "Financial system deposits / GDP", orient: 1 }     # cov 0.902
+    oi02: { code: GFDD.OI.02, name: "Bank deposits / GDP", orient: 1 }                 # cov 0.902
   access:
-    ai02: { code: GFDD.AI.02, name: "Bank branches per 100k adults", orient: 1 }
-    ai25: { code: GFDD.AI.25, name: "ATMs per 100k adults", orient: 1 }
-    ai01: { code: GFDD.AI.01, name: "Bank accounts per 1k adults", orient: 1 }   # expected to fail screen
+    ai02: { code: GFDD.AI.02, name: "Bank branches per 100k adults", orient: 1 }       # cov 0.858
+    ai25: { code: GFDD.AI.25, name: "ATMs per 100k adults", orient: 1 }                # cov 0.820
   efficiency:
     # Defined as intermediation-COST efficiency; ROA (ei05) and concentration (oi01)
     # deliberately excluded from v1 — see PHASE1_PLAN.md §2.
-    ei01: { code: GFDD.EI.01, name: "Bank net interest margin", orient: -1 }
-    ei04: { code: GFDD.EI.04, name: "Bank overhead costs / total assets", orient: -1 }
-    ei07: { code: GFDD.EI.07, name: "Bank cost-to-income ratio", orient: -1 }
-    ei02: { code: GFDD.EI.02, name: "Bank lending-deposit spread", orient: -1 }  # borderline
-    ei08: { code: GFDD.EI.08, name: "Credit to govt & SOEs / GDP", orient: -1 }  # borderline
+    ei01: { code: GFDD.EI.01, name: "Bank net interest margin", orient: -1 }           # cov 0.730
+    ei04: { code: GFDD.EI.04, name: "Bank overhead costs / total assets", orient: -1 } # cov 0.736
+    ei07: { code: GFDD.EI.07, name: "Bank cost-to-income ratio", orient: -1 }          # cov 0.739
+    ei08: { code: GFDD.EI.08, name: "Credit to govt & SOEs / GDP", orient: -1 }        # cov 0.825
   stability:
-    si04: { code: GFDD.SI.04, name: "Bank credit / bank deposits", orient: -1 }  # funding fragility
-    si01: { code: GFDD.SI.01, name: "Bank Z-score", orient: 1, transform: log }  # ln(Z), Laeven-Levine
-    si06: { code: GFDD.SI.06, name: "Liquid assets / deposits & ST funding", orient: 1 }
-    si02: { code: GFDD.SI.02, name: "Bank NPLs / gross loans", orient: -1 }      # screen-exempt candidate
-    si05: { code: GFDD.SI.05, name: "Regulatory capital / RWA", orient: 1 }
-    si03: { code: GFDD.SI.03, name: "Bank capital / total assets", orient: 1 }
+    si04: { code: GFDD.SI.04, name: "Bank credit / bank deposits", orient: -1 }        # cov 0.907; funding fragility
+    si01: { code: GFDD.SI.01, name: "Bank Z-score", orient: 1, transform: log }        # cov 0.752; ln(Z), Laeven-Levine
+    si06: { code: GFDD.SI.06, name: "Liquid assets / deposits & ST funding", orient: 1 } # cov 0.747
+
+# Failed the 0.65 coverage screen or a measured design test — recorded so the
+# exclusions are auditable. See notebook 01 for the analysis behind each.
+excluded_indicators:
+  ai01:
+    code: GFDD.AI.01
+    coverage: 0.471
+    reason: "bank accounts per 1k adults; 94/148 countries only"
+  ei02:
+    code: GFDD.EI.02
+    coverage: 0.604
+    reason: "lending-deposit spread; ends 2020; conceptually overlaps NIM"
+  si02:
+    code: GFDD.SI.02
+    coverage: 0.526
+    reason: >-
+      NPLs. Screen-exempt candidate per plan; measured cost of inclusion: stability
+      pillar shrinks 123 -> 92 countries (low income 49 -> 30) and interpolation
+      does not help (gaps are at series edges: 0.526 -> 0.531). Phase-2 item via
+      EM imputation or WDI FB.AST.NPER.ZS splice. Pitch wording contingency in
+      PHASE1_PLAN.md section 0 applies.
+  si05:
+    code: GFDD.SI.05
+    coverage: 0.527
+    reason: "regulatory capital / RWA; ends 2020"
+  si03:
+    code: GFDD.SI.03
+    coverage: 0.515
+    reason: "bank capital / assets; ends 2020"
+  di12:
+    code: GFDD.DI.12
+    reason: "near-collinear with DI.01; would double-weight private credit"
+  ei05:
+    code: GFDD.EI.05
+    reason: "ROA; profitability conflicts with cost-efficiency pillar under market power"
+  oi01:
+    code: GFDD.OI.01
+    reason: "concentration; contested competition proxy, no ex-ante sign"
+  mobile_money:
+    source: "IMF FAS (not GFDD)"
+    reason: >-
+      FAS mobile-money series begin ~2010, so max attainable coverage on the
+      2004-2021 window is 0.667 even with perfect reporting — fails the screen
+      by construction. Stated limitation + named Phase-2 extension (2010+
+      sub-window), per plan section 2.
 
 winsorize: [0.05, 0.95]   # pooled sample country-year distribution
 

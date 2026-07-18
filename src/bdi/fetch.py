@@ -33,18 +33,18 @@ ORIGINAL = RAW / "original"
 # database (db=3) in the World Bank API.
 WDI_SERIES = [
     "NY.GDP.PCAP.KD.ZG",  # GDP per capita growth (annual %) — Phase-2 DV
-    "NY.GDP.PCAP.KD",     # GDP per capita, constant US$ — initial income / 5yr log-diffs
-    "SE.SEC.ENRR",        # secondary enrollment — human capital
-    "NE.CON.GOVT.ZS",     # government consumption / GDP
-    "NE.TRD.GNFS.ZS",     # trade / GDP
-    "FP.CPI.TOTL.ZG",     # CPI inflation
+    "NY.GDP.PCAP.KD",  # GDP per capita, constant US$ — initial income / 5yr log-diffs
+    "SE.SEC.ENRR",  # secondary enrollment — human capital
+    "NE.CON.GOVT.ZS",  # government consumption / GDP
+    "NE.TRD.GNFS.ZS",  # trade / GDP
+    "FP.CPI.TOTL.ZG",  # CPI inflation
     "NY.GDP.DEFL.KD.ZG",  # deflator inflation — CPI fallback
-    "NE.GDI.TOTL.ZS",     # gross capital formation / GDP
-    "SP.POP.GROW",        # population growth
+    "NE.GDI.TOTL.ZS",  # gross capital formation / GDP
+    "SP.POP.GROW",  # population growth
     "FS.AST.PRVT.GD.ZS",  # domestic credit to private sector — GFDD DI.14 mirror
-    "FB.CBK.BRCH.P5",     # branches per 100k adults — access mirror
-    "FB.ATM.TOTL.P5",     # ATMs per 100k adults — access mirror
-    "FB.AST.NPER.ZS",     # NPLs — stability mirror
+    "FB.CBK.BRCH.P5",  # branches per 100k adults — access mirror
+    "FB.ATM.TOTL.P5",  # ATMs per 100k adults — access mirror
+    "FB.AST.NPER.ZS",  # NPLs — stability mirror
 ]
 WGI_SERIES = ["CC.EST", "GE.EST", "PV.EST", "RQ.EST", "RL.EST", "VA.EST"]
 
@@ -87,7 +87,9 @@ def up_to_date(entry: dict | None, original: Path, snapshots: list[Path]) -> boo
     if entry is None or not original.exists() or not all(s.exists() for s in snapshots):
         return False
     if sha256(original) != entry["sha256_original"]:
-        print(f"  WARNING: {original.name} hash differs from manifest — re-parsing", file=sys.stderr)
+        print(
+            f"  WARNING: {original.name} hash differs from manifest — re-parsing", file=sys.stderr
+        )
         return False
     return True
 
@@ -109,7 +111,9 @@ def fetch_gfdd(cfg: dict, manifest: dict, force: bool) -> None:
     data = pd.read_excel(original, sheet_name=cfg["sources"]["gfdd_sheet"])
     # Metadata is a mixed-type reference sheet (e.g. Coverage holds both ints
     # and ranges like "1960-2021"); store everything as string.
-    meta = pd.read_excel(original, sheet_name=cfg["sources"]["gfdd_metadata_sheet"]).astype("string")
+    meta = pd.read_excel(original, sheet_name=cfg["sources"]["gfdd_metadata_sheet"]).astype(
+        "string"
+    )
     data.to_parquet(snap, index=False)
     meta.to_parquet(snap_meta, index=False)
 
@@ -157,8 +161,13 @@ def parse_oghist(original: Path) -> pd.DataFrame:
             if val in ("..", ""):
                 val = None
             records.append(
-                {"iso3": iso3.strip(), "country": str(country).strip(),
-                 "fy": fy, "calendar_year": cal, "income": val}
+                {
+                    "iso3": iso3.strip(),
+                    "country": str(country).strip(),
+                    "fy": fy,
+                    "calendar_year": cal,
+                    "income": val,
+                }
             )
     out = pd.DataFrame(records)
     bad = set(out["income"].dropna().unique()) - {"L", "LM", "UM", "H"}
@@ -211,8 +220,14 @@ def fetch_side(cfg: dict, manifest: dict, force: bool) -> None:
     frames = []
     for db, series in ((2, WDI_SERIES), (3, WGI_SERIES)):
         print(f"side: pulling {len(series)} series from db={db}")
-        df = wb.data.DataFrame(series, time=range(y0, y1 + 1), db=db, skipBlanks=True,
-                               columns="series", numericTimeKeys=True)
+        df = wb.data.DataFrame(
+            series,
+            time=range(y0, y1 + 1),
+            db=db,
+            skipBlanks=True,
+            columns="series",
+            numericTimeKeys=True,
+        )
         df = df.reset_index().rename(columns={"economy": "iso3", "time": "year"})
         frames.append(df.melt(id_vars=["iso3", "year"], var_name="series", value_name="value"))
     out = pd.concat(frames, ignore_index=True).dropna(subset=["value"])

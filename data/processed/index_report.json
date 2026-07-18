@@ -1,0 +1,88 @@
+{
+  "depth": {
+    "loadings": {
+      "di01": 0.4415,
+      "di02": 0.4456,
+      "di05": 0.4428,
+      "di08": 0.453,
+      "oi02": 0.453
+    },
+    "explained_variance_share": 0.8927,
+    "n_rows": 2358,
+    "dropped_sign_violators": {},
+    "weights": {
+      "di01": 0.1949,
+      "di02": 0.1986,
+      "di05": 0.1961,
+      "di08": 0.2052,
+      "oi02": 0.2052
+    },
+    "weighting": "pca_squared_loadings"
+  },
+  "access": {
+    "loadings": {
+      "ai02": 0.696,
+      "ai25": 0.7181
+    },
+    "explained_variance_share": 0.8356,
+    "n_rows": 2057,
+    "dropped_sign_violators": {},
+    "weights": {
+      "ai02": 0.4844,
+      "ai25": 0.5156
+    },
+    "weighting": "pca_squared_loadings"
+  },
+  "efficiency": {
+    "loadings": {
+      "ei01": 0.6006,
+      "ei04": 0.6829,
+      "ei07": 0.4159
+    },
+    "explained_variance_share": 0.7122,
+    "n_rows": 1869,
+    "dropped_sign_violators": {
+      "ei08": -0.4473
+    },
+    "weights": {
+      "ei01": 0.3607,
+      "ei04": 0.4663,
+      "ei07": 0.173
+    },
+    "weighting": "pca_squared_loadings"
+  },
+  "stability": {
+    "loadings": {
+      "si04": 0.6538,
+      "si01": 0.0206,
+      "si06": 0.7564
+    },
+    "explained_variance_share": 0.4724,
+    "n_rows": 1879,
+    "dropped_sign_violators": {},
+    "weights": {
+      "si04": 0.3333,
+      "si01": 0.3333,
+      "si06": 0.3333
+    },
+    "weighting": "equal (PC1 EV below threshold)"
+  },
+  "composite": {
+    "loadings": {
+      "depth": 0.6274,
+      "access": 0.5804,
+      "efficiency": 0.4972,
+      "stability": -0.1494
+    },
+    "explained_variance_share": 0.5905,
+    "n_rows": 1533,
+    "dropped_sign_violators": {},
+    "weighting": "equal (pillars share no common factor; PCA loadings are a finding)",
+    "weights": {
+      "depth": 0.25,
+      "access": 0.25,
+      "efficiency": 0.25,
+      "stability": 0.25
+    }
+  }
+}
