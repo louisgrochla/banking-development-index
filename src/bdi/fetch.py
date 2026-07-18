@@ -217,19 +217,33 @@ def fetch_side(cfg: dict, manifest: dict, force: bool) -> None:
         print("side: snapshot exists, skipping (use --refresh to re-pull)")
         return
 
+    # One series per request with retries: the API 524s on big multi-series
+    # paginated pulls (observed on the first attempt of this very function).
     frames = []
     for db, series in ((2, WDI_SERIES), (3, WGI_SERIES)):
-        print(f"side: pulling {len(series)} series from db={db}")
-        df = wb.data.DataFrame(
-            series,
-            time=range(y0, y1 + 1),
-            db=db,
-            skipBlanks=True,
-            columns="series",
-            numericTimeKeys=True,
-        )
-        df = df.reset_index().rename(columns={"economy": "iso3", "time": "year"})
-        frames.append(df.melt(id_vars=["iso3", "year"], var_name="series", value_name="value"))
+        for code in series:
+            for attempt in range(4):
+                try:
+                    df = wb.data.DataFrame(
+                        [code],
+                        time=range(y0, y1 + 1),
+                        db=db,
+                        skipBlanks=True,
+                        skipAggs=True,
+                        columns="series",
+                        numericTimeKeys=True,
+                    )
+                    break
+                except Exception as e:  # noqa: BLE001 — wbgapi raises its own APIError
+                    if attempt == 3:
+                        raise
+                    wait = 2 ** (attempt + 2)
+                    print(f"side: {code} retry {attempt + 1} after {e} ({wait}s)", file=sys.stderr)
+                    time.sleep(wait)
+            df = df.reset_index().rename(columns={"economy": "iso3", "time": "year"})
+            long = df.melt(id_vars=["iso3", "year"], var_name="series", value_name="value")
+            frames.append(long)
+            print(f"side: {code}: {long.value.notna().sum()} observations")
     out = pd.concat(frames, ignore_index=True).dropna(subset=["value"])
     out.to_parquet(snap, index=False)
 
@@ -244,9 +258,70 @@ def fetch_side(cfg: dict, manifest: dict, force: bool) -> None:
     print(f"side: {len(out)} observations -> {snap.name}")
 
 
+def fetch_external(cfg: dict, manifest: dict, force: bool) -> None:
+    """IMF Financial Development Index (FI sub-index + FD) via the DBnomics
+    mirror — the IMF's own site 403-blocks scripted (and some browser)
+    access, while db.nomics.world serves the identical IMF.MCM:FDI dataset.
+
+    The Laeven-Valencia crisis database is NOT fetched here: every
+    programmatic route (IMF media URL, Yale YPFS mirror) is bot-blocked.
+    Download it manually in a browser (IMF WP/18/206 'Systemic Banking
+    Crises Revisited' dataset, or the Springer supplement to Laeven &
+    Valencia 2020) and place the Excel file at
+    ``data/raw/original/laeven_valencia.xlsx`` — notebook 04 picks it up
+    automatically.
+    """
+    snap = RAW / "imf_fdi.parquet"
+    if not force and manifest.get("imf_fdi") and snap.exists():
+        print("imf_fdi: snapshot exists, skipping (use --refresh to re-pull)")
+        return
+
+    url = (
+        "https://api.db.nomics.world/v22/series/IMF/FDI"
+        '?dimensions={"INDICATOR":["FD_FI_IX","FD_FD_IX"],"FREQ":["A"]}'
+        "&observations=1&limit=1000&format=json"
+    )
+    r = requests.get(url, timeout=120)
+    r.raise_for_status()
+    docs = r.json()["series"]["docs"]
+
+    # DBnomics REF_AREA uses ISO alpha-2; map to alpha-3 via the GFDD snapshot.
+    gfdd = pd.read_parquet(ROOT / cfg["snapshots"]["gfdd"])
+    a2_to_a3 = dict(gfdd[["iso2", "iso3"]].dropna().drop_duplicates().values)
+
+    records = []
+    for doc in docs:
+        area = doc["dimensions"]["REF_AREA"]
+        indicator = doc["dimensions"]["INDICATOR"]
+        iso3 = a2_to_a3.get(area)
+        if iso3 is None:
+            continue  # aggregates / non-GFDD areas
+        for period, value in zip(doc["period"], doc["value"]):
+            if value is not None:
+                records.append(
+                    {"iso3": iso3, "year": int(period), "series": indicator, "value": value}
+                )
+    out = pd.DataFrame(records)
+    if out.empty or out.series.nunique() < 2:
+        raise ValueError("imf_fdi: DBnomics returned no usable FD_FI_IX/FD_FD_IX series")
+    out.to_parquet(snap, index=False)
+
+    manifest["imf_fdi"] = {
+        "source": "DBnomics mirror of IMF.MCM:FDI (Svirydzenka 2016 index, annual updates)",
+        "source_url": url,
+        "downloaded": date.today().isoformat(),
+        "snapshots": [str(snap.relative_to(ROOT))],
+        "rows": int(len(out)),
+        "economies": int(out.iso3.nunique()),
+        "years": [int(out.year.min()), int(out.year.max())],
+    }
+    print(f"imf_fdi: {len(out)} observations, {out.iso3.nunique()} economies -> {snap.name}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--side", action="store_true", help="pull WDI/WGI Phase-2 series instead")
+    ap.add_argument("--external", action="store_true", help="pull IMF FDI comparison data instead")
     ap.add_argument("--refresh", action="store_true", help="force re-download")
     args = ap.parse_args()
 
@@ -255,6 +330,8 @@ def main() -> None:
     manifest = load_manifest()
     if args.side:
         fetch_side(cfg, manifest, args.refresh)
+    elif args.external:
+        fetch_external(cfg, manifest, args.refresh)
     else:
         fetch_gfdd(cfg, manifest, args.refresh)
         fetch_oghist(cfg, manifest, args.refresh)

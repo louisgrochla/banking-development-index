@@ -12,6 +12,20 @@
     "source_url": "https://thedocs.worldbank.org/en/doc/5882f2b2117b882d58a78f9c64ea3613-0050062022/original/20220909-global-financial-development-database.xlsx",
     "vintage": "September 2022 release, data through 2021"
   },
+  "imf_fdi": {
+    "downloaded": "2026-07-18",
+    "economies": 182,
+    "rows": 15288,
+    "snapshots": [
+      "data/raw/imf_fdi.parquet"
+    ],
+    "source": "DBnomics mirror of IMF.MCM:FDI (Svirydzenka 2016 index, annual updates)",
+    "source_url": "https://api.db.nomics.world/v22/series/IMF/FDI?dimensions={\"INDICATOR\":[\"FD_FI_IX\",\"FD_FD_IX\"],\"FREQ\":[\"A\"]}&observations=1&limit=1000&format=json",
+    "years": [
+      1980,
+      2021
+    ]
+  },
   "oghist": {
     "downloaded": "2026-07-18",
     "note": "long format; classification for calendar 2004: 223 economies",
