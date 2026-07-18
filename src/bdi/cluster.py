@@ -111,7 +111,7 @@ def run(cfg: dict) -> dict:
 def main() -> None:
     cfg = load_config()
     res = run(cfg)
-    res["countries"].to_csv(PROCESSED / "clusters.csv", index=False)
+    res["countries"].round(6).to_csv(PROCESSED / "clusters.csv", index=False)
     res["scan"].to_csv(PROCESSED / "cluster_scan.csv", index=False)
     res["typology"].to_csv(PROCESSED / "typology.csv")
     print(f"cluster: k={cfg['clustering']['k']}, {len(res['countries'])} countries, "

@@ -22,5 +22,8 @@ jobs:
         run: |
           uv run python -m bdi.clean
           uv run python -m bdi.index
+          uv run python -m bdi.cluster
           uv run python -m bdi.plots
-          git diff --exit-code -- data/processed
+          # Diff text artifacts only: parquet bytes and last-bit floats differ
+          # across BLAS builds; CSVs are written rounded for exactly this check.
+          git diff --exit-code -- 'data/processed/*.csv' 'data/processed/index_report.json'

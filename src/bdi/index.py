@@ -158,7 +158,9 @@ def main() -> None:
 
     PROCESSED.mkdir(parents=True, exist_ok=True)
     out.to_parquet(PROCESSED / "bdi_panel.parquet", index=False)
-    out.to_csv(PROCESSED / "bdi_panel.csv", index=False)
+    # CSV rounded so CI's cross-platform rebuild diff is not defeated by
+    # last-bit BLAS float differences.
+    out.round(6).to_csv(PROCESSED / "bdi_panel.csv", index=False)
     (PROCESSED / "index_report.json").write_text(json.dumps(reports, indent=2) + "\n")
 
     n, n_countries = out.bdi.notna().sum(), out.loc[out.bdi.notna(), "iso3"].nunique()

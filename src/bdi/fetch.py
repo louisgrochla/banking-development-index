@@ -296,7 +296,7 @@ def fetch_external(cfg: dict, manifest: dict, force: bool) -> None:
         iso3 = a2_to_a3.get(area)
         if iso3 is None:
             continue  # aggregates / non-GFDD areas
-        for period, value in zip(doc["period"], doc["value"]):
+        for period, value in zip(doc["period"], doc["value"], strict=True):
             if value is not None:
                 records.append(
                     {"iso3": iso3, "year": int(period), "series": indicator, "value": value}
