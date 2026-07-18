@@ -1,0 +1,83 @@
+# Single source of truth for the banking development index pipeline.
+# Indicator lists below are the CANDIDATE set from PHASE1_PLAN.md §2.
+# The final post-screen set is frozen by notebooks/01_explore_gfdd.ipynb —
+# do not edit screen outcomes by hand without re-running the coverage analysis.
+
+seed: 42
+
+sample:
+  # Country in sample iff classified non-high-income in the World Bank
+  # historical classification (OGHIST) for this calendar year.
+  # Start-of-period, NOT current vintage: fixing membership at the end of the
+  # period would exclude every country that grew out of the sample —
+  # selection on the Phase-2 dependent variable.
+  classification_year: 2004
+  income_groups: ["L", "LM", "UM"]
+
+window:
+  pull_start: 2000
+  pull_end: 2021        # GFDD Sept-2022 vintage ceiling; parameterized, never assumed
+  index_start: 2004     # access pillar (IMF FAS-sourced) begins 2004
+  cluster_start: 2015   # pre-COVID clustering window
+  cluster_end: 2019
+
+screens:
+  # Provisional defaults; confirmed/adjusted then frozen by notebook 01.
+  min_indicator_coverage: 0.65   # share of sample country-years non-null, index window
+  min_country_depth_years: 10    # years of depth-pillar coverage required per country
+  screen_exempt: ["si02"]        # NPL: only direct credit-quality series (see plan §2)
+  max_gap_years: 2               # linear interpolation of internal gaps only, up to this length
+
+composite:
+  min_pillars: 3                 # country-year enters composite with >= 3 of 4 sub-indices;
+                                 # weights renormalized; n_pillars flag carried in output
+
+clustering:
+  k_range: [2, 8]
+  n_init: 50
+
+# GFDD short codes (bulk-file column names) grouped by dimension.
+# orient: -1 means "higher = worse" -> inverted via 1 - minmax before PCA.
+indicators:
+  depth:
+    di01: { code: GFDD.DI.01, name: "Private credit by deposit money banks / GDP", orient: 1, anchor: true }
+    di02: { code: GFDD.DI.02, name: "Deposit money banks' assets / GDP", orient: 1 }
+    di05: { code: GFDD.DI.05, name: "Liquid liabilities / GDP", orient: 1 }
+    di08: { code: GFDD.DI.08, name: "Financial system deposits / GDP", orient: 1 }
+    oi02: { code: GFDD.OI.02, name: "Bank deposits / GDP", orient: 1 }
+  access:
+    ai02: { code: GFDD.AI.02, name: "Bank branches per 100k adults", orient: 1 }
+    ai25: { code: GFDD.AI.25, name: "ATMs per 100k adults", orient: 1 }
+    ai01: { code: GFDD.AI.01, name: "Bank accounts per 1k adults", orient: 1 }   # expected to fail screen
+  efficiency:
+    # Defined as intermediation-COST efficiency; ROA (ei05) and concentration (oi01)
+    # deliberately excluded from v1 — see PHASE1_PLAN.md §2.
+    ei01: { code: GFDD.EI.01, name: "Bank net interest margin", orient: -1 }
+    ei04: { code: GFDD.EI.04, name: "Bank overhead costs / total assets", orient: -1 }
+    ei07: { code: GFDD.EI.07, name: "Bank cost-to-income ratio", orient: -1 }
+    ei02: { code: GFDD.EI.02, name: "Bank lending-deposit spread", orient: -1 }  # borderline
+    ei08: { code: GFDD.EI.08, name: "Credit to govt & SOEs / GDP", orient: -1 }  # borderline
+  stability:
+    si04: { code: GFDD.SI.04, name: "Bank credit / bank deposits", orient: -1 }  # funding fragility
+    si01: { code: GFDD.SI.01, name: "Bank Z-score", orient: 1, transform: log }  # ln(Z), Laeven-Levine
+    si06: { code: GFDD.SI.06, name: "Liquid assets / deposits & ST funding", orient: 1 }
+    si02: { code: GFDD.SI.02, name: "Bank NPLs / gross loans", orient: -1 }      # screen-exempt candidate
+    si05: { code: GFDD.SI.05, name: "Regulatory capital / RWA", orient: 1 }
+    si03: { code: GFDD.SI.03, name: "Bank capital / total assets", orient: 1 }
+
+winsorize: [0.05, 0.95]   # pooled sample country-year distribution
+
+sources:
+  gfdd_bulk_url: "https://thedocs.worldbank.org/en/doc/5882f2b2117b882d58a78f9c64ea3613-0050062022/original/20220909-global-financial-development-database.xlsx"
+  gfdd_sheet: "Data - August 2022"
+  gfdd_metadata_sheet: "Metadata"
+  # OGHIST: World Bank historical income classification (Country and Lending Groups page).
+  oghist_url: "https://datacatalogfiles.worldbank.org/ddh-published/0037712/DR0090754/OGHIST.xlsx"
+
+snapshots:
+  # The exact raw snapshots the analysis reads. fetch.py writes these; nothing
+  # downstream ever touches a live URL or API.
+  gfdd: "data/raw/gfdd_2022-09.parquet"
+  gfdd_meta: "data/raw/gfdd_metadata_2022-09.parquet"
+  oghist: "data/raw/oghist.parquet"
+  manifest: "data/raw/manifest.json"

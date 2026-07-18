@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software or index, please cite it as below."
+title: "banking-development-index: a data-driven multidimensional index of banking-sector development for developing economies"
+authors:
+  - family-names: Grochla
+    given-names: Louis A.
+type: software
+repository-code: "https://github.com/louisgrochla/banking-development-index"
+license: MIT
