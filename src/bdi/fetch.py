@@ -1,0 +1,250 @@
+"""Fetch and snapshot raw data.
+
+Default run: GFDD bulk Excel + OGHIST historical income classification —
+the two inputs the Phase 1 index needs. ``--side`` pulls the WDI/WGI
+series used from Phase 2 onward (growth, controls, splice mirrors) via the
+World Bank API; it is deliberately separate so an API outage can never
+block the index pipeline.
+
+Snapshot-first policy: this module is the only code in the repo that
+touches the network. Everything downstream reads the parquet snapshots
+recorded in ``data/raw/manifest.json``. A re-run verifies sha256 hashes
+and skips; ``--refresh`` forces new downloads.
+"""
+
+import argparse
+import hashlib
+import json
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+from bdi import ROOT, load_config
+
+RAW = ROOT / "data" / "raw"
+ORIGINAL = RAW / "original"
+
+# Annual series pulled in the --side step (Phase-2 dependent variable,
+# controls, and the post-2021 splice mirrors). WGI ships as its own
+# database (db=3) in the World Bank API.
+WDI_SERIES = [
+    "NY.GDP.PCAP.KD.ZG",  # GDP per capita growth (annual %) — Phase-2 DV
+    "NY.GDP.PCAP.KD",     # GDP per capita, constant US$ — initial income / 5yr log-diffs
+    "SE.SEC.ENRR",        # secondary enrollment — human capital
+    "NE.CON.GOVT.ZS",     # government consumption / GDP
+    "NE.TRD.GNFS.ZS",     # trade / GDP
+    "FP.CPI.TOTL.ZG",     # CPI inflation
+    "NY.GDP.DEFL.KD.ZG",  # deflator inflation — CPI fallback
+    "NE.GDI.TOTL.ZS",     # gross capital formation / GDP
+    "SP.POP.GROW",        # population growth
+    "FS.AST.PRVT.GD.ZS",  # domestic credit to private sector — GFDD DI.14 mirror
+    "FB.CBK.BRCH.P5",     # branches per 100k adults — access mirror
+    "FB.ATM.TOTL.P5",     # ATMs per 100k adults — access mirror
+    "FB.AST.NPER.ZS",     # NPLs — stability mirror
+]
+WGI_SERIES = ["CC.EST", "GE.EST", "PV.EST", "RQ.EST", "RL.EST", "VA.EST"]
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def download(url: str, dest: Path, retries: int = 4) -> None:
+    # api.worldbank.org and file hosts throw intermittent 502s; plain backoff.
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(retries):
+        try:
+            r = requests.get(url, timeout=120)
+            r.raise_for_status()
+            dest.write_bytes(r.content)
+            return
+        except requests.RequestException as e:
+            if attempt == retries - 1:
+                raise
+            wait = 2 ** (attempt + 1)
+            print(f"  retry {attempt + 1} after error: {e} (sleeping {wait}s)", file=sys.stderr)
+            time.sleep(wait)
+
+
+def load_manifest() -> dict:
+    path = RAW / "manifest.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save_manifest(manifest: dict) -> None:
+    (RAW / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+
+
+def up_to_date(entry: dict | None, original: Path, snapshots: list[Path]) -> bool:
+    if entry is None or not original.exists() or not all(s.exists() for s in snapshots):
+        return False
+    if sha256(original) != entry["sha256_original"]:
+        print(f"  WARNING: {original.name} hash differs from manifest — re-parsing", file=sys.stderr)
+        return False
+    return True
+
+
+def fetch_gfdd(cfg: dict, manifest: dict, force: bool) -> None:
+    url = cfg["sources"]["gfdd_bulk_url"]
+    original = ORIGINAL / url.rsplit("/", 1)[-1]
+    snap = ROOT / cfg["snapshots"]["gfdd"]
+    snap_meta = ROOT / cfg["snapshots"]["gfdd_meta"]
+
+    if not force and up_to_date(manifest.get("gfdd"), original, [snap, snap_meta]):
+        print("gfdd: snapshot verified, skipping")
+        return
+    if force or not original.exists():
+        print(f"gfdd: downloading {url}")
+        download(url, original)
+
+    print("gfdd: parsing bulk Excel (this takes a minute)")
+    data = pd.read_excel(original, sheet_name=cfg["sources"]["gfdd_sheet"])
+    # Metadata is a mixed-type reference sheet (e.g. Coverage holds both ints
+    # and ranges like "1960-2021"); store everything as string.
+    meta = pd.read_excel(original, sheet_name=cfg["sources"]["gfdd_metadata_sheet"]).astype("string")
+    data.to_parquet(snap, index=False)
+    meta.to_parquet(snap_meta, index=False)
+
+    manifest["gfdd"] = {
+        "source_url": url,
+        "downloaded": date.today().isoformat(),
+        "sha256_original": sha256(original),
+        "original_file": str(original.relative_to(ROOT)),
+        "snapshots": [str(snap.relative_to(ROOT)), str(snap_meta.relative_to(ROOT))],
+        "rows": int(len(data)),
+        "columns": int(data.shape[1]),
+        "vintage": "September 2022 release, data through 2021",
+    }
+    print(f"gfdd: {len(data)} rows x {data.shape[1]} cols -> {snap.name}")
+
+
+def parse_oghist(original: Path) -> pd.DataFrame:
+    """Country Analytical History sheet -> long (iso3, country, fy, calendar_year, income).
+
+    Layout (verified on the FY21-vintage workbook): row 4 = fiscal-year headers
+    (FY89...), row 5 = the calendar year of the GNI data each column is based
+    on, country rows from row 11; '..' = unclassified. The FY(t+2) column is
+    based on calendar-year-t GNI, so "classification for calendar 2004" means
+    the column whose row-5 value is 2004.
+    """
+    raw = pd.read_excel(original, sheet_name="Country Analytical History", header=None)
+    fy_row, cal_row = raw.iloc[4], raw.iloc[5]
+    cols = [
+        (j, str(fy_row[j]).strip(), int(cal_row[j]))
+        for j in range(2, raw.shape[1])
+        if isinstance(fy_row[j], str) and fy_row[j].strip().startswith("FY")
+    ]
+    if not cols:
+        raise ValueError("OGHIST layout changed: no FY columns found in row 4")
+
+    records = []
+    for _, row in raw.iloc[11:].iterrows():
+        iso3, country = row[0], row[1]
+        if not isinstance(iso3, str) or len(iso3.strip()) != 3:
+            continue
+        for j, fy, cal in cols:
+            val = row[j]
+            # Non-strings are empty cells / NaN; ".." marks unclassified.
+            val = val.strip().rstrip("*") if isinstance(val, str) else None
+            if val in ("..", ""):
+                val = None
+            records.append(
+                {"iso3": iso3.strip(), "country": str(country).strip(),
+                 "fy": fy, "calendar_year": cal, "income": val}
+            )
+    out = pd.DataFrame(records)
+    bad = set(out["income"].dropna().unique()) - {"L", "LM", "UM", "H"}
+    if bad:
+        raise ValueError(f"OGHIST parse produced unexpected income codes: {bad}")
+    return out
+
+
+def fetch_oghist(cfg: dict, manifest: dict, force: bool) -> None:
+    url = cfg["sources"]["oghist_url"]
+    original = ORIGINAL / "OGHIST.xlsx"
+    snap = ROOT / cfg["snapshots"]["oghist"]
+
+    if not force and up_to_date(manifest.get("oghist"), original, [snap]):
+        print("oghist: snapshot verified, skipping")
+        return
+    if force or not original.exists():
+        print(f"oghist: downloading {url}")
+        download(url, original)
+
+    out = parse_oghist(original)
+    cls_year = cfg["sample"]["classification_year"]
+    n = (out["calendar_year"] == cls_year).sum()
+    if n == 0:
+        raise ValueError(f"OGHIST has no column for calendar year {cls_year}")
+    out.to_parquet(snap, index=False)
+
+    manifest["oghist"] = {
+        "source_url": url,
+        "downloaded": date.today().isoformat(),
+        "sha256_original": sha256(original),
+        "original_file": str(original.relative_to(ROOT)),
+        "snapshots": [str(snap.relative_to(ROOT))],
+        "rows": int(len(out)),
+        "note": f"long format; classification for calendar {cls_year}: {n} economies",
+    }
+    print(f"oghist: {len(out)} rows -> {snap.name} ({n} economies classified for {cls_year})")
+
+
+def fetch_side(cfg: dict, manifest: dict, force: bool) -> None:
+    """WDI (db=2) + WGI (db=3) via wbgapi. Not on the Phase-1 critical path."""
+    import wbgapi as wb
+
+    y0, y1 = cfg["window"]["pull_start"], 2025  # mirrors extend past GFDD's 2021 wall
+    snap = RAW / "wdi_wgi.parquet"
+    if not force and manifest.get("side") and snap.exists():
+        print("side: snapshot exists, skipping (use --refresh to re-pull)")
+        return
+
+    frames = []
+    for db, series in ((2, WDI_SERIES), (3, WGI_SERIES)):
+        print(f"side: pulling {len(series)} series from db={db}")
+        df = wb.data.DataFrame(series, time=range(y0, y1 + 1), db=db, skipBlanks=True,
+                               columns="series", numericTimeKeys=True)
+        df = df.reset_index().rename(columns={"economy": "iso3", "time": "year"})
+        frames.append(df.melt(id_vars=["iso3", "year"], var_name="series", value_name="value"))
+    out = pd.concat(frames, ignore_index=True).dropna(subset=["value"])
+    out.to_parquet(snap, index=False)
+
+    manifest["side"] = {
+        "source": "World Bank API v2 via wbgapi (WDI db=2, WGI db=3)",
+        "downloaded": date.today().isoformat(),
+        "series": WDI_SERIES + WGI_SERIES,
+        "years": [y0, y1],
+        "snapshots": [str(snap.relative_to(ROOT))],
+        "rows": int(len(out)),
+    }
+    print(f"side: {len(out)} observations -> {snap.name}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--side", action="store_true", help="pull WDI/WGI Phase-2 series instead")
+    ap.add_argument("--refresh", action="store_true", help="force re-download")
+    args = ap.parse_args()
+
+    cfg = load_config()
+    RAW.mkdir(parents=True, exist_ok=True)
+    manifest = load_manifest()
+    if args.side:
+        fetch_side(cfg, manifest, args.refresh)
+    else:
+        fetch_gfdd(cfg, manifest, args.refresh)
+        fetch_oghist(cfg, manifest, args.refresh)
+    save_manifest(manifest)
+
+
+if __name__ == "__main__":
+    main()

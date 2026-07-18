@@ -1,0 +1,26 @@
+{
+  "gfdd": {
+    "columns": 115,
+    "downloaded": "2026-07-18",
+    "original_file": "data/raw/original/20220909-global-financial-development-database.xlsx",
+    "rows": 13268,
+    "sha256_original": "bb86ad8c15da875f094c9b23db69731570e7ffa1e14e22fb2c8ba2aef30884dc",
+    "snapshots": [
+      "data/raw/gfdd_2022-09.parquet",
+      "data/raw/gfdd_metadata_2022-09.parquet"
+    ],
+    "source_url": "https://thedocs.worldbank.org/en/doc/5882f2b2117b882d58a78f9c64ea3613-0050062022/original/20220909-global-financial-development-database.xlsx",
+    "vintage": "September 2022 release, data through 2021"
+  },
+  "oghist": {
+    "downloaded": "2026-07-18",
+    "note": "long format; classification for calendar 2004: 223 economies",
+    "original_file": "data/raw/original/OGHIST.xlsx",
+    "rows": 8251,
+    "sha256_original": "17eb9e67b2eaf7d489ceb303f39f53697ce5b6238ed13c0b11c0846c33024d7b",
+    "snapshots": [
+      "data/raw/oghist.parquet"
+    ],
+    "source_url": "https://datacatalogfiles.worldbank.org/ddh-published/0037712/DR0090754/OGHIST.xlsx"
+  }
+}
