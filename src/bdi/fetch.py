@@ -46,7 +46,16 @@ WDI_SERIES = [
     "FB.ATM.TOTL.P5",  # ATMs per 100k adults — access mirror
     "FB.AST.NPER.ZS",  # NPLs — stability mirror
 ]
-WGI_SERIES = ["CC.EST", "GE.EST", "PV.EST", "RQ.EST", "RL.EST", "VA.EST"]
+# The 2024 WGI revamp renamed source-3 codes with a GOV_WGI_ prefix (the
+# classic CC.EST-style ids now 404); .EST is the -2.5..+2.5 estimate.
+WGI_SERIES = [
+    "GOV_WGI_CC.EST",
+    "GOV_WGI_GE.EST",
+    "GOV_WGI_PV.EST",
+    "GOV_WGI_RQ.EST",
+    "GOV_WGI_RL.EST",
+    "GOV_WGI_VA.EST",
+]
 
 
 def sha256(path: Path) -> str:
@@ -222,16 +231,20 @@ def fetch_side(cfg: dict, manifest: dict, force: bool) -> None:
     frames = []
     for db, series in ((2, WDI_SERIES), (3, WGI_SERIES)):
         for code in series:
+            # WGI (db=3) lacks some years entirely (biennial pre-2002), and a
+            # time= range containing missing years makes the API return
+            # non-JSON. Pull WGI unfiltered and trim years after.
+            kwargs = {"time": range(y0, y1 + 1)} if db != 3 else {}
             for attempt in range(4):
                 try:
                     df = wb.data.DataFrame(
                         [code],
-                        time=range(y0, y1 + 1),
                         db=db,
                         skipBlanks=True,
                         skipAggs=True,
                         columns="series",
                         numericTimeKeys=True,
+                        **kwargs,
                     )
                     break
                 except Exception as e:  # noqa: BLE001 — wbgapi raises its own APIError
@@ -242,6 +255,7 @@ def fetch_side(cfg: dict, manifest: dict, force: bool) -> None:
                     time.sleep(wait)
             df = df.reset_index().rename(columns={"economy": "iso3", "time": "year"})
             long = df.melt(id_vars=["iso3", "year"], var_name="series", value_name="value")
+            long = long[(long.year >= y0) & (long.year <= y1)]
             frames.append(long)
             print(f"side: {code}: {long.value.notna().sum()} observations")
     out = pd.concat(frames, ignore_index=True).dropna(subset=["value"])

@@ -36,5 +36,38 @@
       "data/raw/oghist.parquet"
     ],
     "source_url": "https://datacatalogfiles.worldbank.org/ddh-published/0037712/DR0090754/OGHIST.xlsx"
+  },
+  "side": {
+    "downloaded": "2026-07-18",
+    "rows": 87097,
+    "series": [
+      "NY.GDP.PCAP.KD.ZG",
+      "NY.GDP.PCAP.KD",
+      "SE.SEC.ENRR",
+      "NE.CON.GOVT.ZS",
+      "NE.TRD.GNFS.ZS",
+      "FP.CPI.TOTL.ZG",
+      "NY.GDP.DEFL.KD.ZG",
+      "NE.GDI.TOTL.ZS",
+      "SP.POP.GROW",
+      "FS.AST.PRVT.GD.ZS",
+      "FB.CBK.BRCH.P5",
+      "FB.ATM.TOTL.P5",
+      "FB.AST.NPER.ZS",
+      "GOV_WGI_CC.EST",
+      "GOV_WGI_GE.EST",
+      "GOV_WGI_PV.EST",
+      "GOV_WGI_RQ.EST",
+      "GOV_WGI_RL.EST",
+      "GOV_WGI_VA.EST"
+    ],
+    "snapshots": [
+      "data/raw/wdi_wgi.parquet"
+    ],
+    "source": "World Bank API v2 via wbgapi (WDI db=2, WGI db=3)",
+    "years": [
+      2000,
+      2025
+    ]
   }
 }
