@@ -48,6 +48,13 @@ pca:
 clustering:
   k_range: [2, 8]
   n_init: 50
+  # k frozen at 3 by the notebook-03 scan: silhouette 0.315 (within 0.015 of
+  # the k=2 maximum, which is uninformative), matches the literature's
+  # embryonic/intermediate/mature prior, and yields nameable profiles.
+  # ARI vs income groups at k=3 is 0.22 -> typology is NOT an income gradient.
+  k: 3
+  # Countries text-labeled on the biplot (those present in the clustered set).
+  label_countries: [CHN, IND, BRA, RUS, ZAF, NGA, KEN, BGD, VNM, LBN, MAR, CHL]
 
 # GFDD short codes (bulk-file column names) grouped by dimension.
 # orient: -1 means "higher = worse" -> inverted via 1 - minmax before PCA.

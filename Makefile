@@ -13,7 +13,8 @@ index:           ## Build the composite index + four sub-indices from committed 
 	uv run python -m bdi.clean
 	uv run python -m bdi.index
 
-figures:         ## Regenerate every paper figure from data/processed/
+figures:         ## Regenerate clusters + every paper figure from data/processed/
+	uv run python -m bdi.cluster
 	uv run python -m bdi.plots
 
 test:
