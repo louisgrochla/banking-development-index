@@ -26,6 +26,18 @@
       2021
     ]
   },
+  "laeven_valencia": {
+    "downloaded": "2026-07-18",
+    "note": "systemic banking crisis start years, 1970-2017",
+    "original_file": "data/raw/original/laeven_valencia.xlsx",
+    "rows": 151,
+    "sha256_original": "24545e4d95e459dd83264fd92531dc9f02fcb13831b9170f77c7d0c4ef0814aa",
+    "snapshots": [
+      "data/raw/lv_banking_crises.parquet"
+    ],
+    "source": "Laeven & Valencia (2020), Systemic Banking Crises Database II, IMF Economic Review 68 \u2014 Springer supplementary file MOESM1",
+    "source_url": "https://static-content.springer.com/esm/art%3A10.1057%2Fs41308-020-00107-3/MediaObjects/41308_2020_107_MOESM1_ESM.xlsx"
+  },
   "oghist": {
     "downloaded": "2026-07-18",
     "note": "long format; classification for calendar 2004: 223 economies",

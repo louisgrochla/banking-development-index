@@ -272,18 +272,107 @@ def fetch_side(cfg: dict, manifest: dict, force: bool) -> None:
     print(f"side: {len(out)} observations -> {snap.name}")
 
 
+LV_URL = (
+    "https://static-content.springer.com/esm/art%3A10.1057%2Fs41308-020-00107-3"
+    "/MediaObjects/41308_2020_107_MOESM1_ESM.xlsx"
+)
+# Crisis-sheet country names that don't match GFDD naming.
+LV_NAME_FIXES = {
+    "Congo, Dem. Rep. of": "COD",
+    "Congo, Democratic Republic of": "COD",
+    "Congo, Rep. of": "COG",
+    "Congo, Republic of": "COG",
+    "Cape Verde": "CPV",
+    "Central African Rep.": "CAF",
+    "China, P.R.": "CHN",
+    "China, P.R.: Mainland": "CHN",
+    "Cote d'Ivoire": "CIV",
+    "Côte d'Ivoire": "CIV",
+    "Côte d’Ivoire": "CIV",
+    "Korea": "KOR",
+    "Macedonia": "MKD",
+    "Egypt": "EGY",
+    "Iran": "IRN",
+    "Kyrgyz Republic": "KGZ",
+    "Lao P.D.R.": "LAO",
+    "Lao PDR": "LAO",
+    "Macedonia, FYR": "MKD",
+    "North Macedonia": "MKD",
+    "Russia": "RUS",
+    "Slovak Republic": "SVK",
+    "St. Vincent and the Grenadines": "VCT",
+    "Swaziland": "SWZ",
+    "Syria": "SYR",
+    "Turkey": "TUR",
+    "Türkiye": "TUR",
+    "Venezuela": "VEN",
+    "Vietnam": "VNM",
+    "Yemen": "YEM",
+}
+
+
+def fetch_lv(cfg: dict, manifest: dict, force: bool) -> None:
+    """Laeven & Valencia (2020) systemic banking crisis start years, from the
+    Springer supplement to 'Systemic Banking Crises Database II' (IMF
+    Economic Review 68) — the only programmatically reachable host (the IMF
+    media server and the Yale YPFS mirror both bot-block downloads)."""
+    import re
+
+    original = ORIGINAL / "laeven_valencia.xlsx"
+    snap = RAW / "lv_banking_crises.parquet"
+    if not force and up_to_date(manifest.get("laeven_valencia"), original, [snap]):
+        print("laeven_valencia: snapshot verified, skipping")
+        return
+    if force or not original.exists():
+        print(f"laeven_valencia: downloading {LV_URL}")
+        download(LV_URL, original)
+
+    raw = pd.read_excel(original, sheet_name="Crisis Years", header=0)
+    raw = raw.rename(columns={raw.columns[0]: "country", raw.columns[1]: "banking"})
+    gfdd = pd.read_parquet(ROOT / cfg["snapshots"]["gfdd"])
+    name_to_iso3 = dict(gfdd[["country", "iso3"]].drop_duplicates().values)
+
+    records, unmapped = [], []
+    for _, row in raw.iterrows():
+        name = str(row.country).strip()
+        years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b", str(row.banking))]
+        if not years or name in ("", "nan", "Country"):
+            continue
+        iso3 = name_to_iso3.get(name) or LV_NAME_FIXES.get(name)
+        if iso3 is None:
+            unmapped.append(name)
+            continue
+        for y in years:
+            records.append({"iso3": iso3, "country": name, "crisis_start": y})
+    if unmapped:
+        print(f"laeven_valencia: unmapped country names (no crisis lost silently): {unmapped}")
+    out = pd.DataFrame(records)
+    if len(out) < 100:  # LV II documents 151 systemic crises 1970-2017
+        raise ValueError(
+            f"laeven_valencia: parse produced only {len(out)} crises — layout changed?"
+        )
+    out.to_parquet(snap, index=False)
+
+    manifest["laeven_valencia"] = {
+        "source_url": LV_URL,
+        "source": "Laeven & Valencia (2020), Systemic Banking Crises Database II, "
+        "IMF Economic Review 68 — Springer supplementary file MOESM1",
+        "downloaded": date.today().isoformat(),
+        "sha256_original": sha256(original),
+        "original_file": str(original.relative_to(ROOT)),
+        "snapshots": [str(snap.relative_to(ROOT))],
+        "rows": int(len(out)),
+        "note": "systemic banking crisis start years, 1970-2017",
+    }
+    n_episodes, n_countries = len(out), out.iso3.nunique()
+    print(f"laeven_valencia: {n_episodes} crisis episodes, {n_countries} countries -> {snap.name}")
+
+
 def fetch_external(cfg: dict, manifest: dict, force: bool) -> None:
     """IMF Financial Development Index (FI sub-index + FD) via the DBnomics
     mirror — the IMF's own site 403-blocks scripted (and some browser)
     access, while db.nomics.world serves the identical IMF.MCM:FDI dataset.
-
-    The Laeven-Valencia crisis database is NOT fetched here: every
-    programmatic route (IMF media URL, Yale YPFS mirror) is bot-blocked.
-    Download it manually in a browser (IMF WP/18/206 'Systemic Banking
-    Crises Revisited' dataset, or the Springer supplement to Laeven &
-    Valencia 2020) and place the Excel file at
-    ``data/raw/original/laeven_valencia.xlsx`` — notebook 04 picks it up
-    automatically.
+    Also fetches the Laeven-Valencia crisis database (see fetch_lv).
     """
     snap = RAW / "imf_fdi.parquet"
     if not force and manifest.get("imf_fdi") and snap.exists():
@@ -346,6 +435,7 @@ def main() -> None:
         fetch_side(cfg, manifest, args.refresh)
     elif args.external:
         fetch_external(cfg, manifest, args.refresh)
+        fetch_lv(cfg, manifest, args.refresh)
     else:
         fetch_gfdd(cfg, manifest, args.refresh)
         fetch_oghist(cfg, manifest, args.refresh)
