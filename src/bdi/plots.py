@@ -78,20 +78,31 @@ def fig1_country_clusters(cfg: dict) -> None:
         )
 
     # Pillar loading arrows (biplot), scaled into view; muted so data leads.
+    # Arrows shortened slightly (0.94) so no arrowhead touches a data mark;
+    # labels use per-pillar point offsets — depth and efficiency are nearly
+    # collinear, so their labels must separate above/below the shared axis.
     scale = 2.6
+    arrow_label_offsets = {
+        "depth": (14, 9),
+        "efficiency": (20, -7),
+        "access": (12, -8),
+        "stability": (2, 12),
+    }
     for pillar in PILLARS:
         x, y = load.loc[pillar, "pc1"] * scale, load.loc[pillar, "pc2"] * scale
         ax.annotate(
-            "", xy=(x, y), xytext=(0, 0),
+            "", xy=(x * 0.94, y * 0.94), xytext=(0, 0),
             arrowprops={"arrowstyle": "->", "color": MUTED, "lw": 1.1}, zorder=2,
         )
         ax.annotate(
-            pillar, xy=(x * 1.13, y * 1.13), color=INK2, fontsize=8.5,
+            pillar, xy=(x * 0.94, y * 0.94), xytext=arrow_label_offsets[pillar],
+            textcoords="offset points", color=INK2, fontsize=8.5,
             ha="center", va="center", fontstyle="italic", zorder=4,
         )
 
-    # Hand-tuned offsets where the default collides with a neighboring mark.
-    offsets = {"RUS": (5, 3), "CHL": (5, -10), "BRA": (-22, 6)}
+    # Hand-tuned offsets where the default collides with a neighboring mark
+    # or sits ambiguously between two points.
+    offsets = {"RUS": (5, 3), "CHL": (5, -10), "BRA": (-24, 7), "IND": (6, -10), "BGD": (6, -10)}
     for iso in cfg["clustering"]["label_countries"]:
         row = df[df.iso3 == iso]
         if row.empty:
