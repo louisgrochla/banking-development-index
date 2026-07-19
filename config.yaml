@@ -48,10 +48,10 @@ pca:
 clustering:
   k_range: [2, 8]
   n_init: 50
-  # k frozen at 3 by the notebook-03 scan: silhouette 0.315 (within 0.015 of
+  # k frozen at 3 by the notebook-03 scan: silhouette 0.315 (within 0.016 of
   # the k=2 maximum, which is uninformative), matches the literature's
   # embryonic/intermediate/mature prior, and yields nameable profiles.
-  # ARI vs income groups at k=3 is 0.22 -> typology is NOT an income gradient.
+  # ARI vs income groups at k=3 is 0.21 -> clusters only weakly align with income.
   k: 3
   # Countries text-labeled on the biplot (those present in the clustered set).
   label_countries: [CHN, IND, BRA, RUS, ZAF, NGA, KEN, BGD, VNM, LBN, MAR, CHL]
@@ -72,7 +72,7 @@ indicators:
     ai25: { code: GFDD.AI.25, name: "ATMs per 100k adults", orient: 1 }                # cov 0.820
   efficiency:
     # Defined as intermediation-COST efficiency; ROA (ei05) and concentration (oi01)
-    # deliberately excluded from v1 — see PHASE1_PLAN.md §2.
+    # deliberately excluded from v1 — rationale in excluded_indicators below.
     ei01: { code: GFDD.EI.01, name: "Bank net interest margin", orient: -1 }           # cov 0.730
     ei04: { code: GFDD.EI.04, name: "Bank overhead costs / total assets", orient: -1 } # cov 0.736
     ei07: { code: GFDD.EI.07, name: "Bank cost-to-income ratio", orient: -1 }          # cov 0.739
@@ -97,11 +97,11 @@ excluded_indicators:
     code: GFDD.SI.02
     coverage: 0.526
     reason: >-
-      NPLs. Screen-exempt candidate per plan; measured cost of inclusion: stability
+      NPLs. Screen-exempt candidate (the only direct credit-quality series);
+      measured cost of inclusion: stability
       pillar shrinks 123 -> 92 countries (low income 49 -> 30) and interpolation
       does not help (gaps are at series edges: 0.526 -> 0.531). Phase-2 item via
-      EM imputation or WDI FB.AST.NPER.ZS splice. Pitch wording contingency in
-      PHASE1_PLAN.md section 0 applies.
+      EM imputation or WDI FB.AST.NPER.ZS splice.
   si05:
     code: GFDD.SI.05
     coverage: 0.527
@@ -125,7 +125,7 @@ excluded_indicators:
       FAS mobile-money series begin ~2010, so max attainable coverage on the
       2004-2021 window is 0.667 even with perfect reporting — fails the screen
       by construction. Stated limitation + named Phase-2 extension (2010+
-      sub-window), per plan section 2.
+      sub-window).
 
 winsorize: [0.05, 0.95]   # pooled sample country-year distribution
 

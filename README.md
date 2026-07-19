@@ -1,22 +1,25 @@
 # banking-development-index
 
+[![ci](https://github.com/louisgrochla/banking-development-index/actions/workflows/ci.yml/badge.svg)](https://github.com/louisgrochla/banking-development-index/actions/workflows/ci.yml)
+
 **A data-driven multidimensional index of banking-sector development for developing
 economies** — depth, access, efficiency, stability — built from World Bank data with
 a fully reproducible pipeline.
 
 > Banking-sector development is multidimensional, but the growth literature mostly
-> measures it with one proxy: private credit / GDP. Different proxies "appear to make
-> the same point but measure different concepts." This project measures the concept
-> properly — and the data agrees that it matters: **the stability dimension
-> *anti-correlates* with depth-based measures** (pooled corr −0.28), so a single
-> depth proxy doesn't just under-describe banking development, it actively mis-scores
+> measures it with one proxy: private credit / GDP. Different proxies claim to
+> measure the same concept but capture different things. This project measures the
+> concept properly — and the data agrees that it matters: **the stability pillar
+> *anti-correlates* with the standard proxy itself** (r = −0.37 vs private
+> credit/GDP; −0.38 vs the access pillar — see notebook 02), so a single depth
+> proxy doesn't just under-describe banking development, it actively mis-scores
 > its stability.
 
 ![Country typology](figures/fig1_country_clusters.png)
 
 **The headline result.** 106 developing economies cluster into three banking
-profiles that are *not* an income gradient (adjusted Rand index vs World Bank income
-groups: 0.21):
+profiles that income explains only weakly (adjusted Rand index vs World Bank income
+groups: 0.21; every cluster mixes income groups):
 
 | Profile | n | depth | access | efficiency | stability |
 |---|---|---|---|---|---|
@@ -26,10 +29,11 @@ groups: 0.21):
 
 ## What's in the index
 
-14 GFDD indicators across the four dimensions of the Čihák et al. (2012) framework,
-screened for developing-economy coverage (every exclusion is recorded with its
-reason in `config.yaml`), aggregated by within-pillar PCA (squared-PC1-loading
-weights, IMF FD-Index recipe) into four sub-indices and an equal-weighted composite.
+14 screened GFDD indicators across the four dimensions of the Čihák et al. (2012)
+framework — 13 enter the built index; one (credit to govt & SOEs) is removed by a
+sign-validity rule at build time. Every exclusion is recorded with its reason in
+`config.yaml`. Aggregation: within-pillar PCA (squared-PC1-loading weights, IMF
+FD-Index recipe) into four sub-indices and an equal-weighted composite.
 **1,878 country-years, 120 countries (46 low-income), 2004–2021.**
 
 Validation so far:
@@ -40,14 +44,18 @@ Validation so far:
   overlapping countries — and the rank divergence from the IMF index correlates
   **0.57** with our stability pillar: the disagreement is precisely the dimension
   the IMF index lacks.
+- The stability pillar carries real risk signal: countries entering the systemic
+  banking crises in Laeven & Valencia's (2020) database averaged **0.33** on it over
+  the three pre-crisis years, vs **0.50** for non-crisis countries in the same
+  windows (notebook 04).
 - Attrition audited by income group at every pipeline stage (notebook 02); the
   ≥3-of-4-pillar composite rule keeps low-income countries in the sample.
 
 ## Quickstart
 
 ```bash
-uv sync
-make all        # data -> index -> figures -> tests, fully offline after first pull
+uv sync         # or: uv sync --frozen, to reproduce the locked environment exactly
+make all        # data -> index -> figures -> tests; no network needed (snapshots are committed)
 ```
 
 Every analysis input is a committed, sha256-manifested snapshot in `data/raw/`
@@ -73,15 +81,15 @@ on every push.
   *historical* classification for calendar 2004 — fixing membership at today's list
   would exclude every country that grew out of the group (survivorship bias in a
   growth study). Chile, Uruguay, Panama, Russia, Romania are correctly *in*.
-- **Unbalanced panel by design.** 0 of 135 developing economies have complete
-  four-dimension data for 2000–2021; requiring balance silently deletes the poorest
-  countries. Explicit inclusion rules at every level instead.
+- **Unbalanced panel by design.** 0 of the 148 sample economies have complete
+  four-dimension data across the window; requiring balance silently deletes the
+  poorest countries. Explicit inclusion rules at every level instead.
 - **Data-driven validity rules, not hand tuning.** Indicators that load against
   their pillar's consensus are dropped and reported (govt/SOE credit vs cost
   efficiency); pillars whose PC1 is not a common factor fall back to equal weights
   (stability: solvency ⊥ liquidity); the composite uses equal pillar weights because
-  the pillars demonstrably share no common factor — the stage-2 PCA result is
-  reported as a finding, not used as weights.
+  the pillars demonstrably share no common factor (stability's stage-2 loading is
+  negative) — the stage-2 PCA result is reported as a finding, not used as weights.
 - **Stated limitations, stated early.** The access pillar is brick-and-mortar
   (mobile money starts ~2010 in IMF FAS — fails the coverage screen by
   construction; Kenya's access score is 0.10 against ~51–56% Findex account
@@ -92,10 +100,11 @@ on every push.
 
 World Bank **Global Financial Development Database** (September 2022 release, data
 through 2021, CC-BY-4.0) · World Bank **Country and Lending Groups** historical
-classification (CC-BY-4.0) · IMF **Financial Development Index** via DBnomics
-(comparison only). Framework: Čihák, Demirgüç-Kunt, Feyen & Levine (2012).
-Index recipe: Svirydzenka (2016), OECD (2008). See `data/README.md` for full
-provenance and the snapshot manifest.
+classification and **WDI/WGI** series (CC-BY-4.0) · IMF **Financial Development
+Index** via DBnomics (comparison only) · **Laeven & Valencia (2020)** systemic
+banking crisis dates (validation only). Framework: Čihák, Demirgüç-Kunt, Feyen &
+Levine (2012). Index recipe: Svirydzenka (2016), OECD (2008). See `data/README.md`
+for full provenance and the snapshot manifest.
 
 ## Roadmap
 
@@ -106,4 +115,5 @@ robustness, and the IMF FAS mobile-money access extension.
 
 ## Author
 
-Louis A. Grochla — [`CITATION.cff`](CITATION.cff)
+Louis A. Grochla · [louisgrochla27@gmail.com](mailto:louisgrochla27@gmail.com) ·
+[github.com/louisgrochla](https://github.com/louisgrochla) · [`CITATION.cff`](CITATION.cff)

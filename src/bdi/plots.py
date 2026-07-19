@@ -105,7 +105,7 @@ def fig1_country_clusters(cfg: dict) -> None:
     ax.set_xlabel(f"PC1 of pillar profile ({ev[0]:.0%} of variance)")
     ax.set_ylabel(f"PC2 ({ev[1]:.0%} of variance)")
     ax.set_title(
-        "Developing economies cluster by banking profile, not by income\n",
+        "Developing economies cluster by banking profile, not just income\n",
         color=INK, fontsize=11.5, loc="left",
     )
     ax.text(

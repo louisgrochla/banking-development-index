@@ -66,6 +66,19 @@ def test_known_findings_are_stable(result):
     assert reports["composite"]["loadings"]["stability"] < 0  # deep-but-fragile
 
 
+def test_composite_renormalization(result, cfg):
+    """The >=3-pillar rule: bdi must equal the min-max of the mean over
+    PRESENT pillars — a NaN->0 divide-by-4 regression passes every other
+    invariant while shifting scores by up to 0.16, so check it directly."""
+    out, _ = result
+    pillars = ["depth", "access", "efficiency", "stability"]
+    expected = out[pillars].mean(axis=1, skipna=True)
+    expected[out.n_pillars < cfg["composite"]["min_pillars"]] = np.nan
+    expected = (expected - expected.min()) / (expected.max() - expected.min())
+    assert np.allclose(out.bdi.dropna(), expected.dropna())
+    assert (out.n_pillars == 3).sum() > 0  # the rule is actually exercised
+
+
 def test_determinism(panel, cfg):
     a, _ = build_index(panel, cfg)
     b, _ = build_index(panel, cfg)

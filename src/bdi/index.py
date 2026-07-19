@@ -1,7 +1,7 @@
 """Two-stage composite index (IMF FD-Index architecture, with two documented
 deviations forced by the data — see below).
 
-Recipe per PHASE1_PLAN.md §3: transform (ln Z) -> winsorize (pooled 5/95)
+Recipe: transform (ln Z) -> winsorize (pooled 5/95)
 -> min-max to [0,1] -> orient (1 - x for higher-is-worse) -> within-dimension
 PCA with squared-PC1-loading weights -> four [0,1] sub-indices -> composite.
 A country-year enters the composite with >= ``min_pillars`` sub-indices

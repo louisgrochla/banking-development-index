@@ -5,10 +5,10 @@ on z-scored means of the four sub-indices over the pre-COVID window in
 config. Only countries with all four pillars present enter (106 in the
 frozen v1 data); the ``>= 3 pillars`` countries are reported alongside.
 
-Guards (PHASE1_PLAN.md §3): the silhouette/elbow scan and the adjusted Rand
+Guards: the silhouette/elbow scan and the adjusted Rand
 index against OGHIST-2004 income groups are always computed and saved — a
 high ARI would mean the "data-driven typology" merely re-derives the World
-Bank income classification (v1 result: ARI 0.22 at k=3, comfortably low).
+Bank income classification (v1 result: ARI 0.21 at k=3, comfortably low).
 """
 
 import pandas as pd
@@ -114,6 +114,9 @@ def main() -> None:
     res["countries"].round(6).to_csv(PROCESSED / "clusters.csv", index=False)
     res["scan"].to_csv(PROCESSED / "cluster_scan.csv", index=False)
     res["typology"].to_csv(PROCESSED / "typology.csv")
+    res["excluded_3pillar"][["iso3", "country", "n_pillars"]].to_csv(
+        PROCESSED / "clusters_excluded_3pillar.csv", index=False
+    )
     print(f"cluster: k={cfg['clustering']['k']}, {len(res['countries'])} countries, "
           f"ARI vs income groups {res['ari']:.2f}")
     print(res["typology"].to_string())

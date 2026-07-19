@@ -54,6 +54,10 @@ def build_panel(cfg: dict) -> pd.DataFrame:
         .reset_index(drop=True)
     )
 
+    # Interpolation counts rows, not calendar years; a missing year row would
+    # silently bridge longer gaps, so demand a complete year grid first.
+    n_years = y1 - y0 + 1
+    assert (panel.groupby("iso3").year.count() == n_years).all(), "panel year grid incomplete"
     max_gap = cfg["screens"]["max_gap_years"]
     panel[cols] = panel.groupby("iso3", group_keys=False)[cols].transform(
         lambda s: interpolate_short_gaps(s, max_gap)

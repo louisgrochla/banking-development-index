@@ -320,8 +320,11 @@ def fetch_lv(cfg: dict, manifest: dict, force: bool) -> None:
 
     original = ORIGINAL / "laeven_valencia.xlsx"
     snap = RAW / "lv_banking_crises.parquet"
-    if not force and up_to_date(manifest.get("laeven_valencia"), original, [snap]):
-        print("laeven_valencia: snapshot verified, skipping")
+    # Unlike the WB inputs, the original workbook is NOT committed (publisher
+    # supplementary material — we redistribute only the derived factual
+    # extraction). Skip on snapshot+manifest alone; re-download on demand.
+    if not force and manifest.get("laeven_valencia") and snap.exists():
+        print("laeven_valencia: snapshot exists, skipping")
         return
     if force or not original.exists():
         print(f"laeven_valencia: downloading {LV_URL}")
