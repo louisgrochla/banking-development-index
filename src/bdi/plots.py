@@ -132,6 +132,60 @@ def fig1_country_clusters(cfg: dict) -> None:
     _save(fig, "fig1_country_clusters")
 
 
+def fig3_depth_stability(cfg: dict) -> None:
+    """The plain-language companion to the biplot: two pillars, no PCA.
+
+    Shows the anti-correlation result directly (title = takeaway); the
+    typology colors are carried over, with the caveat that clusters formed
+    on four pillars overlap in any two-pillar slice.
+    """
+    df = pd.read_csv(ROOT / "data" / "processed" / "clusters.csv")
+    fig, ax = plt.subplots(figsize=(8.2, 5.8))
+    ax.grid(True, color=GRID, linewidth=0.6, zorder=0)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+
+    order = ["Shallow systems", "Broad but fragile", "Deep & stable, narrow access"]
+    for name in order:
+        sub = df[df.cluster_name == name]
+        ax.scatter(
+            sub.depth, sub.stability, s=55, color=CLUSTER_COLORS[name],
+            edgecolor="white", linewidth=0.9, zorder=3, label=f"{name} (n={len(sub)})",
+        )
+
+    offsets = {
+        "CHN": (5, 4), "LBN": (5, 4), "KEN": (5, 4), "NGA": (5, -9),
+        "IND": (5, 4), "BRA": (5, 4), "RUS": (5, 4), "VNM": (5, -9),
+        "ZAF": (6, 3), "MAR": (6, 6), "BGD": (-26, 3), "CHL": (5, -9),
+    }
+    for iso, off in offsets.items():
+        row = df[df.iso3 == iso]
+        if row.empty:
+            continue
+        r = row.iloc[0]
+        ax.annotate(
+            iso, xy=(r.depth, r.stability), xytext=off,
+            textcoords="offset points", fontsize=7.5, color=INK2, zorder=5,
+        )
+
+    ax.set_xlabel("Depth pillar (0–1): how large the banking system is")
+    ax.set_ylabel("Stability pillar (0–1): how safe its balance sheets look")
+    ax.set_title(
+        "Deeper banking systems are not more stable ones\n",
+        color=INK, fontsize=11.5, loc="left",
+    )
+    ax.text(
+        0, 1.02,
+        "each dot = one country, pillar means 2015–2019 · colors = the three "
+        "profiles k-means finds on all four pillars",
+        transform=ax.transAxes, color=INK2, fontsize=8.5,
+    )
+    leg = ax.legend(loc="upper right", frameon=False, fontsize=8.5)
+    for t in leg.get_texts():
+        t.set_color(INK2)
+    _save(fig, "fig3_depth_stability")
+
+
 def fig2_coverage_heatmap(cfg: dict) -> None:
     panel = pd.read_parquet(ROOT / "data" / "interim" / "panel.parquet")
     rows, labels, dim_edges = [], [], []
@@ -171,6 +225,7 @@ def main() -> None:
     cfg = load_config()
     fig1_country_clusters(cfg)
     fig2_coverage_heatmap(cfg)
+    fig3_depth_stability(cfg)
 
 
 if __name__ == "__main__":
