@@ -115,5 +115,5 @@ robustness, and the IMF FAS mobile-money access extension.
 
 ## Author
 
-Louis A. Grochla · [louisgrochla27@gmail.com](mailto:louisgrochla27@gmail.com) ·
+Louis A. Grochla · [louis.grochla@icloud.com](mailto:louis.grochla@icloud.com) ·
 [github.com/louisgrochla](https://github.com/louisgrochla) · [`CITATION.cff`](CITATION.cff)
